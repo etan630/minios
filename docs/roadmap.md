@@ -2,7 +2,7 @@
 
 Build a small Unix-like operating system incrementally, from first boot through a user-space shell. Each module depends on the working implementation from the preceding modules. Do not mark a module complete until its acceptance criteria have been verified.
 
-**Status:** Planned (no implementation verified).
+**Status:** Module 0 complete; Modules 1–14 not started.
 
 ## Phase I — Kernel foundations
 
@@ -10,7 +10,9 @@ Build a small Unix-like operating system incrementally, from first boot through 
 - Objectives: cross-compilation, freestanding C, ELF, linker scripts, debugging.
 - Deliverables: initialize Git if necessary; install or identify the RISC-V toolchain, QEMU and compatible debugger; establish minimal source layout, Makefile, linker script and build documentation.
 - Acceptance: build a RISC-V ELF kernel image, inspect its target and entry point, and load it in QEMU using documented commands.
-- Status: Not started.
+- Status: Complete.
+- Verification: clean Make build, ELF header/program-header inspection, and QEMU/GDB hardware breakpoint at `_start` (`0x80200000`); single-stepping the self-jump preserves PC. Repeated `make` requires no rebuild.
+- Handoff: see [architecture.md](architecture.md) and [../README.md](../README.md). Stack initialization and C entry remain for Module 1.
 
 ### Module 1 — Bootstrapping
 - Objectives: boot protocol, RISC-V assembly, privilege modes, firmware, stack initialization.

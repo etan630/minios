@@ -1,6 +1,6 @@
 # MiniOS — Architecture
 
-This is the living design record for MiniOS. Update it as implementation decisions are made; distinguish planned, implemented, and verified functionality. The initial repository inspection found no implementation, so the following is a proposed baseline, not a description of a working kernel.
+This is the living design record for MiniOS. Update it as implementation decisions are made; distinguish planned, implemented, and verified functionality. Module 0 now provides a verified assembly entry loop and build/debug workflow. Later subsystems below remain planned unless explicitly recorded as verified.
 
 ## Design baseline
 
@@ -72,19 +72,49 @@ Maintain these as implementation develops:
 | RISC-V rather than x86 | Straightforward educational ISA; aligns with xv6-riscv concepts | Course baseline |
 | QEMU rather than physical hardware | Repeatable development and debugging | Course baseline |
 | Freestanding C with minimal assembly | Direct control of kernel mechanisms while keeping code understandable | Course baseline |
-| OpenSBI handoff | Focus on kernel construction rather than firmware implementation; verify chosen configuration | Planned |
-| Single hart before multicore | Establish correct boot, scheduling, and memory mechanisms before adding concurrency | Planned |
+| OpenSBI handoff | Use QEMU default firmware to enter the kernel in supervisor mode | Verified to assembly entry in Module 0 |
+| Single hart before multicore | Establish correct boot, scheduling, and memory mechanisms before adding concurrency | Single-hart configuration verified in Module 0 |
 | Independent implementation | Use xv6 for conceptual reference without wholesale copying | Course baseline |
 
 For meaningful implementation decisions, append the date, module, decision, alternatives or tradeoff, and relevant code/tests. Avoid recording guesses as verified facts.
 
+## Module 0 decisions
+
+- **2026-12-26 — Native macOS tools:** Homebrew RISC-V GCC/Binutils, GDB,
+  QEMU, and GNU Make. A container is not required for the current workflow.
+- **ISA/ABI:** `rv64imac` and `lp64` for the assembly image. No floating-point
+  kernel state or C runtime is implemented.
+- **Image placement:** `linker.ld` puts `.text.entry` first at physical and
+  virtual address `0x80200000`; `ENTRY(_start)` sets the ELF entry point.
+  QEMU `virt` RAM starts at `0x80000000`; with `-m 128M`, its exclusive end is
+  `0x88000000`. The selected OpenSBI protects `0x80000000`–`0x8005ffff`.
+  The kernel placement is configuration-specific, not an ISA requirement.
+- **Boot:** QEMU loads `build/kernel.elf` with `-kernel` and uses `-bios default`.
+  OpenSBI reports the next address as `0x80200000` and the next mode as S-mode.
+  `_start` only jumps to itself; it requires no initialized stack and does not
+  modify incoming argument registers. Register values and the complete C
+  handoff contract remain to be established in Module 1.
+- **Linker scope:** the script currently describes a code-only image; explicit
+  data, BSS, and stack layout must be added as those components are introduced.
+- **Debugging:** `make debug` pauses at reset and opens the QEMU GDB stub on
+  `127.0.0.1:1234`; `make gdb` loads symbols and connects from another terminal.
+  `make run` starts execution immediately. See the README for exact commands.
+
 ## Current implementation and verification
 
-- Completed modules: none verified.
-- Build and run commands: establish in Module 0.
-- Memory map and kernel entry address: TBD after inspecting the chosen QEMU/firmware configuration.
-- Interfaces and invariants: TBD as components are implemented.
-- Verified tests: none.
-- Known limitations: kernel implementation has not started.
+- Completed modules: Module 0.
+- Verified tools: GCC 16.2.0 targeting `riscv64-elf`, Binutils 2.47, QEMU
+  11.1.1, and GDB with `riscv:rv64` support. Bundled OpenSBI reports v1.8.1.
+- `make clean`, `make`, and `make inspect` succeeded. The image is ELF64,
+  little-endian, type EXEC, machine RISC-V, with an executable LOAD segment
+  and entry point at `0x80200000`.
+- A second `make` reports nothing to build.
+- The learner verified the documented debugger workflow. Review repeated
+  `make debug` with a batch GDB client: the hardware breakpoint reached
+  `_start` at `0x80200000`, and a single instruction step preserved PC.
+- Known limitations: no initialized stack, C entry point, kernel console,
+  traps, allocator, or user mode. The current image is only an assembly loop.
+- Next module: establish a safe initial stack and verified C kernel entry;
+  extend the linker layout and build rules as needed.
 
 See [roadmap.md](roadmap.md) for module acceptance criteria and progress.
